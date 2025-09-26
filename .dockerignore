@@ -1,0 +1,32 @@
+# .dockerignore
+
+# Git
+.git/
+.gitignore
+
+# Docker
+.dockerignore
+Dockerfile
+docker-compose.yml
+
+# Python virtual environment
+env/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# IDE and OS files
+.vscode/
+.idea/
+*.DS_Store
+
+# Local environment variables file (should be injected, not copied)
+.env
+
+# Database data volume
+postgres_data/
+
+# Alembic config
+alembic.ini
