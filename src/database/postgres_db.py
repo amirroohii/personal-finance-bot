@@ -1,21 +1,18 @@
 # src/database/postgres_db.py
-from typing import AsyncGenerator
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
-from sqlalchemy.orm import declarative_base
+from typing import AsyncGenerator
+from src.config import settings
 
-from src.config import DB_URL
+DB_URL = (
+    f"postgresql+asyncpg://"
+    f"{settings.POSTGRES_USER}:{settings.POSTGRES_PASSWORD.get_secret_value()}"
+    f"@{settings.POSTGRES_HOST}:{settings.POSTGRES_PORT}"
+    f"/{settings.POSTGRES_DB}"
+)
 
-# ایجاد موتور آسنکرون برای اتصال به دیتابیس
-# echo=True باعث می‌شود تمام کوئری‌های SQL در ترمینال لاگ شوند (برای دیباگ عالی است)
-engine = create_async_engine(DB_URL, echo=True)
+engine = create_async_engine(DB_URL)
+async_session_factory = async_sessionmaker(engine, expire_on_commit=False)
 
-# ایجاد یک sessionmaker آسنکرون که برای تعامل با دیتابیس استفاده می‌شود
-async_session_maker = async_sessionmaker(engine, expire_on_commit=False)
-
-# Base class برای تمام مدل‌های SQLAlchemy ما
-Base = declarative_base()
-
-# یک تابع کمکی برای گرفتن session دیتابیس (Dependency Injection)
 async def get_async_session() -> AsyncGenerator[AsyncSession, None]:
-    async with async_session_maker() as session:
+    async with async_session_factory() as session:
         yield session

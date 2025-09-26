@@ -1,44 +1,84 @@
-# src/main.py
+# src/main.py (نسخه نهایی با قابلیت ایجاد جداول)
+
 import asyncio
 import logging
-import sys
+from typing import Callable, Dict, Any, Awaitable
 
-from aiogram import Bot, Dispatcher
-from aiogram.enums import ParseMode
-# import جدید اضافه شد
+from aiogram import Bot, Dispatcher, BaseMiddleware
+from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import TelegramObject
 from aiogram.client.default import DefaultBotProperties
 
-# از ماژول config، توکن را وارد می‌کنیم
-from src.config import BOT_TOKEN
-# از پوشه handlers، روتر مربوط به start را وارد می‌کنیم
-from src.bot.handlers import start
+from src.config import settings
+from src.database.postgres_db import engine, async_session_factory
 
-async def main() -> None:
+# --- ایمپورت‌های جدید برای ایجاد جداول ---
+from src.database.models.base import Base
+# این خط تمام مدل‌های شما را به صورت ضمنی وارد می‌کند تا Base آنها را بشناسد
+from src.database.models import user 
+# ----------------------------------------
+
+# Import routers from the new handler structure
+from src.bot.handlers.start import start_router
+from src.bot.handlers.general import general_router
+
+
+class DbSessionMiddleware(BaseMiddleware):
     """
-    نقطه ورود اصلی برنامه؛ ربات را راه‌اندازی می‌کند.
+    This middleware provides each handler with a database session.
     """
-    # نمونه‌سازی از Bot و Dispatcher
-    # روش مقداردهی اولیه Bot برای نسخه‌های جدید aiogram اصلاح شد
-    bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-    dp = Dispatcher()
+    def __init__(self, session_pool):
+        super().__init__()
+        self.session_pool = session_pool
 
-    # روترها را به Dispatcher اصلی متصل می‌کنیم
-    # تمام آپدیت‌هایی که با روتر start مطابقت دارند، توسط آن مدیریت می‌شوند
-    dp.include_router(start.router)
+    async def __call__(
+        self,
+        handler: Callable[[TelegramObject, Dict[str, Any]], Awaitable[Any]],
+        event: TelegramObject,
+        data: Dict[str, Any],
+    ) -> Any:
+        async with self.session_pool() as session:
+            data["session"] = session
+            return await handler(event, data)
 
-    # قبل از شروع polling، وب‌هوک‌های قبلی را حذف می‌کنیم تا تداخلی پیش نیاید
-    await bot.delete_webhook(drop_pending_updates=True)
+# --- تابع جدید برای ایجاد جداول ---
+async def create_tables():
+    """
+    Creates database tables based on SQLAlchemy models if they don't exist.
+    """
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+# ------------------------------------
+
+async def main():
+    """Initializes and starts the bot."""
     
-    # شروع دریافت آپدیت‌ها از تلگرام
+    # 0. Create database tables
+    logging.info("Creating database tables...")
+    await create_tables()
+    logging.info("Tables created successfully.")
+
+    # 1. Initialize Bot and Dispatcher
+    bot = Bot(
+        token=settings.BOT_TOKEN.get_secret_value(),
+        default=DefaultBotProperties(parse_mode="HTML")
+    )
+    dp = Dispatcher(storage=MemoryStorage())
+
+    # 2. Register middleware for providing database sessions to handlers
+    dp.update.middleware(DbSessionMiddleware(session_pool=async_session_factory))
+
+    # 3. Register all routers from the handlers package
+    dp.include_router(start_router)
+    dp.include_router(general_router)
+    # ... other routers will be included here in the future
+
+    # 4. Start the bot
+    logging.info("Starting bot...")
+    await bot.delete_webhook(drop_pending_updates=True)
     await dp.start_polling(bot)
 
 
 if __name__ == "__main__":
-    # تنظیمات لاگینگ برای نمایش اطلاعات در ترمینال
-    logging.basicConfig(level=logging.INFO, stream=sys.stdout)
-    
-    try:
-        # اجرای تابع main به صورت آسنکرون
-        asyncio.run(main())
-    except KeyboardInterrupt:
-        print("ربات متوقف شد.")
+    logging.basicConfig(level=logging.INFO)
+    asyncio.run(main())
