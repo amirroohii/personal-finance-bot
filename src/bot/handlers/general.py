@@ -46,3 +46,20 @@ async def settings_handler(message: types.Message):
         "گزینه مورد نظر را انتخاب کنید:",
         reply_markup=inline.get_settings_keyboard()
     )
+
+
+@general_router.callback_query(F.data == "back_to_main_menu")
+async def back_to_main_menu_handler(callback: types.CallbackQuery):
+    """
+    Handles the 'Back to Main Menu' button by editing the message
+    back to the initial state message.
+    """
+    await callback.answer()
+    await callback.message.edit_text(
+        "گزینه مورد نظر را از منوی زیر انتخاب کنید:",
+        # You can re-add the same keyboard if needed, but for now we go back to the text.
+        # reply_markup=get_sales_management_keyboard() 
+        # For simplicity, we just show a text. Or we could remove the keyboard.
+    )
+    # To completely remove the inline keyboard:
+    await callback.message.edit_reply_markup(reply_markup=None)

@@ -1,14 +1,20 @@
 # src/bot/keyboards/inline_keyboards.py
 
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 def get_sales_management_keyboard() -> InlineKeyboardMarkup:
     """Generates the inline keyboard for the Sales Management section."""
-    buttons = [
-        [InlineKeyboardButton(text="➕ ثبت خرید/فروش", callback_data="sales:add")],
-        [InlineKeyboardButton(text="📋 مشاهده جزئیات روزانه", callback_data="sales:daily_details")]
-    ]
-    return InlineKeyboardMarkup(inline_keyboard=buttons)
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(text="➕ ثبت فروش", callback_data="transaction:add:sale"),
+        InlineKeyboardButton(text="➖ ثبت خرید", callback_data="transaction:add:purchase")
+    )
+    builder.row(InlineKeyboardButton(text="⬅️ بازگشت", callback_data="back_to_main_menu"))
+    # The 'Reports' button can be added later
+    # builder.row(InlineKeyboardButton(text="📊 گزارش‌ها", callback_data="sales:reports"))
+
+    return builder.as_markup()
 
 def get_credit_management_keyboard() -> InlineKeyboardMarkup:
     """Generates the inline keyboard for the Credit Management section."""
