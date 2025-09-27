@@ -4,8 +4,9 @@ from aiogram import Router, F, types
 from aiogram.fsm.context import FSMContext
 
 from src.bot.states.sales_states import SaleForm
+from src.utils.date_parser import parse_date_input 
 from src.utils.html import bold, escape
-
+import jdatetime
 sales_router = Router()
 
 
@@ -46,27 +47,51 @@ async def process_transaction_title_handler(message: types.Message, state: FSMCo
 @sales_router.message(SaleForm.awaiting_amount)
 async def process_transaction_amount_handler(message: types.Message, state: FSMContext):
     """
-    Processes the amount, shows a summary including transaction type, and clears the state.
+    Processes the amount and transitions to the 'awaiting_date' state.
     """
     if not message.text.isdigit():
         await message.answer("ورودی نامعتبر است. لطفاً مبلغ را فقط به صورت عدد وارد کنید:")
         return
 
     await state.update_data(amount=int(message.text))
+    await message.answer(
+        "خیلی هم خوب. حالا تاریخ را وارد کن.\n\n"
+        f"می‌توانی بنویسی {bold('امروز')} یا تاریخ را به فرمت {bold('1403/07/06')} وارد کنی."
+    )
+    await state.set_state(SaleForm.awaiting_date)
+
+
+
+# --- 4. Handler for 'awaiting_date' (جدید - گام نهایی) ---
+@sales_router.message(SaleForm.awaiting_date)
+async def process_transaction_date_handler(message: types.Message, state: FSMContext):
+    """
+    Processes the date, validates it, shows a final summary, and clears the state.
+    """
+    parsed_date = parse_date_input(message.text)
+
+    if not parsed_date:
+        await message.answer(
+            "فرمت تاریخ نامعتبر است. لطفاً از کلمه 'امروز' یا فرمت 'YYYY/MM/DD' استفاده کن."
+        )
+        return
+
+    await state.update_data(transaction_date=parsed_date)
     user_data = await state.get_data()
-    
-    # Get transaction type from state data
+
     transaction_type = user_data.get('transaction_type')
     transaction_type_fa = "فروش" if transaction_type == "sale" else "خرید"
-    
-    safe_title = escape(user_data.get('title', 'بدون عنوان'))
+    safe_title = escape(user_data.get('title', ''))
     formatted_amount = f"{user_data.get('amount', 0):,}"
-
+    # Convert Gregorian date back to Jalali for display
+    display_date = jdatetime.date.fromgregorian(date=parsed_date).strftime('%Y/%m/%d')
+    
     await message.answer(
-        f"✅ ثبت موقت {bold(transaction_type_fa)} انجام شد:\n\n"
+        f"✅ ثبت موقت {bold(transaction_type_fa)} با موفقیت انجام شد:\n\n"
         f"- عنوان: {bold(safe_title)}\n"
-        f"- مبلغ: {bold(f'{formatted_amount} تومان')}\n\n"
-        f"در مرحله بعد، این اطلاعات در دیتابیس ذخیره خواهد شد."
+        f"- مبلغ: {bold(f'{formatted_amount} تومان')}\n"
+        f"- تاریخ: {bold(display_date)}\n\n"
+        f"این اطلاعات به زودی در دیتابیس ذخیره خواهد شد."
     )
     
     await state.clear()

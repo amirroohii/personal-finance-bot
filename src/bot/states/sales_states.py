@@ -8,3 +8,4 @@ class SaleForm(StatesGroup):
     """
     awaiting_title = State()  # State for waiting for the transaction title
     awaiting_amount = State() # State for waiting for the transaction amount
+    awaiting_date = State()
