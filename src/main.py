@@ -8,7 +8,7 @@ from aiogram import Bot, Dispatcher, BaseMiddleware
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import TelegramObject
 from aiogram.client.default import DefaultBotProperties
-
+from src.bot.handlers.sales_handler import sales_router
 from src.config import settings
 from src.database.postgres_db import engine, async_session_factory
 
@@ -71,6 +71,7 @@ async def main():
     # 3. Register all routers from the handlers package
     dp.include_router(start_router)
     dp.include_router(general_router)
+    dp.include_router(sales_router)
     # ... other routers will be included here in the future
 
     # 4. Start the bot
